@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rider COD Reconciliation</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 32px auto; padding: 0 16px; color: #222; }
+        table { border-collapse: collapse; width: 100%; margin: 12px 0 24px; }
+        th, td { border: 1px solid #d1d5db; padding: 9px; text-align: left; vertical-align: top; }
+        th { background: #f3f4f6; } .num { text-align: right; white-space: nowrap; }
+        .short { color: #a61b1b; } .surplus { color: #17653b; }
+        .table-wrap { overflow-x: auto; } section { margin-top: 30px; }
+        a { color: #174d9b; } tfoot { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Rider COD Reconciliation</h1>
+    {% if error %}
+    <p class="short" role="alert">Cannot generate report: {{ error }}</p>
+    {% else %}
+    <p>Amounts in INR. Difference = adjusted collected minus expected. Positive means surplus; negative means shortage.</p>
+    <p>Adjusted collections include negative adjustments and exclude exact duplicate rows. Raw totals include every recorded transaction.</p>
+    <h2>Rider summary</h2>
+    <p>{{ totals.riders_with_discrepancies }} of {{ riders|length }} riders need review. {{ totals.excluded_duplicates }} duplicate row(s) excluded.</p>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Rider</th><th>Expected (₹)</th><th>Raw collected (₹)</th><th>Adjusted collected (₹)</th><th>Difference (₹)</th><th>Discrepant shipments</th></tr></thead>
+        <tbody>
+        {% for rider in riders %}
+        <tr>
+            <td><a href="#rider-{{ rider.rider_id }}">{{ rider.rider_id }}</a></td>
+            <td class="num">{{ '{:,}'.format(rider.expected) }}</td>
+            <td class="num">{{ '{:,}'.format(rider.raw_collected) }}</td>
+            <td class="num">{{ '{:,}'.format(rider.collected) }}</td>
+            <td class="num {{ 'short' if rider.difference < 0 else 'surplus' if rider.difference > 0 else '' }}">{{ '{:+,}'.format(rider.difference) if rider.difference else '0' }}</td>
+            <td>{{ rider.discrepancies|length }} — {{ 'Review' if rider.discrepancies else 'Matched' }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><td>Total</td><td class="num">{{ '{:,}'.format(totals.expected) }}</td><td class="num">{{ '{:,}'.format(totals.raw_collected) }}</td><td class="num">{{ '{:,}'.format(totals.collected) }}</td><td class="num">{{ '{:+,}'.format(totals.difference) if totals.difference else '0' }}</td><td>{{ totals.riders_with_discrepancies }} riders to review</td></tr></tfoot>
+    </table></div>
+    <h2>Shipment discrepancies</h2>
+    {% for rider in riders %}
+    <section id="rider-{{ rider.rider_id }}">
+        <h3>{{ rider.rider_id }}</h3>
+        {% if rider.discrepancies %}
+        <div class="table-wrap"><table>
+            <thead><tr><th>Shipment</th><th>Expected (₹)</th><th>Raw (₹)</th><th>Adjusted (₹)</th><th>Difference (₹)</th><th>Reason(s)</th></tr></thead>
+            <tbody>{% for row in rider.discrepancies %}
+            <tr><td>{{ row.shipment_id }}</td><td class="num">{{ row.expected }}</td><td class="num">{{ row.raw_collected }}</td><td class="num">{{ row.collected }}</td><td class="num">{{ '{:+,}'.format(row.difference) if row.difference else '0' }}</td><td>{{ row.reasons|join('; ') }}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p>No discrepancies found.</p>{% endif %}
+    </section>
+    {% endfor %}
+    {% endif %}
+</body>
+</html>
